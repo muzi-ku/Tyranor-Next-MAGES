@@ -47,9 +47,13 @@ jobs:
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;37.0.0" >/dev/null
-          ./gradlew -p engine/impacto/host-apk :app:testDebugUnitTest :app:assembleDebug --no-daemon \
-            "-PimpactoSource=${BUILD_ROOT}/source" "-PimpactoCandidate=${BUILD_ROOT}/candidate"
-
+          sed -i '/mavenCentral()/i\        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }' engine/impacto/host-apk/settings.gradle.kts
+          for attempt in 1 2 3; do
+            if ./gradlew -p engine/impacto/host-apk :app:testDebugUnitTest :app:assembleDebug --no-daemon \
+            "-PimpactoSource=${BUILD_ROOT}/source" "-PimpactoCandidate=${BUILD_ROOT}/candidate"; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 30
+          done
           apk=engine/impacto/host-apk/app/build/outputs/apk/debug/app-debug.apk
           "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify "$apk"
           unzip -p "$apk" assets/tyn/profiles.json | cmp - engine/impacto/profiles.json
